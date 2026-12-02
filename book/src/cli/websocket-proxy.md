@@ -22,7 +22,7 @@
 
 ### Authentication
 
-- `--api-keys <KEYS>`: API keys to allow in format `<app1>:<apiKey1>,<app2>:<apiKey2>`. If not provided, the endpoint will be unauthenticated
+- `--api-keys <KEYS>`: API keys to allow in format `<app1>:<apiKey1>:<rateLimit1>,<app2>:<apiKey2>:<rateLimit2>`, where `<rateLimit>` is the maximum number of concurrent connections for that application. If not provided, the endpoint will be unauthenticated
 
 ### Logging
 
