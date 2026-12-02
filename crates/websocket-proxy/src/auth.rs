@@ -1,6 +1,7 @@
 use crate::auth::AuthenticationParseError::{
-    DuplicateAPIKeyArgument, DuplicateApplicationArgument, MissingAPIKeyArgument,
-    MissingApplicationArgument, MissingRateLimitArgument, NoData, TooManyComponents,
+    DuplicateAPIKeyArgument, DuplicateApplicationArgument, InvalidRateLimitArgument,
+    MissingAPIKeyArgument, MissingApplicationArgument, MissingRateLimitArgument, NoData,
+    TooManyComponents,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -16,6 +17,7 @@ pub enum AuthenticationParseError {
     MissingApplicationArgument(String),
     MissingAPIKeyArgument(String),
     MissingRateLimitArgument(String),
+    InvalidRateLimitArgument(String),
     TooManyComponents(String),
     DuplicateApplicationArgument(String),
     DuplicateAPIKeyArgument(String),
@@ -28,6 +30,7 @@ impl std::fmt::Display for AuthenticationParseError {
             MissingApplicationArgument(arg) => write!(f, "Missing application argument: [{arg}]"),
             MissingAPIKeyArgument(app) => write!(f, "Missing API Key argument: [{app}]"),
             MissingRateLimitArgument(app) => write!(f, "Missing rate limit argument: [{app}]"),
+            InvalidRateLimitArgument(app) => write!(f, "Invalid rate limit argument: [{app}]"),
             TooManyComponents(app) => write!(f, "Too many components: [{app}]"),
             DuplicateApplicationArgument(app) => {
                 write!(f, "Duplicate application argument: [{app}]")
@@ -71,6 +74,9 @@ impl TryFrom<Vec<String>> for Authentication {
             if rate_limit.is_empty() {
                 return Err(MissingRateLimitArgument(app.to_string()));
             }
+            let rate_limit: usize = rate_limit
+                .parse()
+                .map_err(|_| InvalidRateLimitArgument(app.to_string()))?;
 
             if parts.count() > 0 {
                 return Err(TooManyComponents(app.to_string()));
@@ -86,7 +92,7 @@ impl TryFrom<Vec<String>> for Authentication {
 
             applications.insert(app.to_string());
             key_to_application.insert(key.to_string(), app.to_string());
-            app_to_rate_limit.insert(app.to_string(), rate_limit.parse().unwrap());
+            app_to_rate_limit.insert(app.to_string(), rate_limit);
         }
 
         Ok(Self {
@@ -217,5 +223,16 @@ mod tests {
             Authentication::try_from(vec!["app1:key1:10".to_string(), "app2:key1:10".to_string()]);
         assert!(auth.is_err());
         assert_eq!(auth.unwrap_err(), DuplicateAPIKeyArgument("app2".into()));
+
+        let auth = Authentication::try_from(vec![
+            "app1:key1:10".to_string(),
+            "app2:key2:ten".to_string(),
+        ]);
+        assert!(auth.is_err());
+        assert_eq!(auth.unwrap_err(), InvalidRateLimitArgument("app2".into()));
+
+        let auth = Authentication::try_from(vec!["app1:key1:-1".to_string()]);
+        assert!(auth.is_err());
+        assert_eq!(auth.unwrap_err(), InvalidRateLimitArgument("app1".into()));
     }
 }
